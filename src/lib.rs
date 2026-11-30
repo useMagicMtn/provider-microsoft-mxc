@@ -2,7 +2,9 @@
 //! Each exec creates a fresh contained process tree; no resident VM or daemon.
 use anyhow::{Context, Result, bail, ensure};
 use fs2::FileExt;
-use magicmtn_sdk::plugin::{Capabilities, ErrorCode, ProviderError, SandboxOperation};
+use magicmtn_sdk::plugin::{
+    Capabilities, ErrorCode, ProviderDiagnostics, ProviderError, ProviderFailure, SandboxOperation,
+};
 use magicmtn_sdk::{
     BoxFuture, ExecResult, ProviderSandbox, SandboxBackend, SandboxState, ScpDirection,
 };
@@ -405,18 +407,105 @@ fn backend() -> Result<&'static str> {
 // Preserve actionable errors across the framework's intentionally generic
 // fallback. No error is marked retryable: an execution may have taken effect.
 fn rpc_error(error: anyhow::Error) -> anyhow::Error {
-    if error.is::<ProviderError>() {
+    if error.is::<ProviderFailure>() {
         return error;
     }
-    let code = if error.is::<mxc::Error>() {
-        ErrorCode::UpstreamUnavailable
+    let (code, reason, message, action) = if let Some(error) = error.downcast_ref::<mxc::Error>() {
+        (
+            ErrorCode::UpstreamUnavailable,
+            error.code.as_str(),
+            "MXC containment operation failed",
+            match error.code {
+                mxc::ErrorCode::BackendUnavailable | mxc::ErrorCode::UnsupportedContainment => {
+                    "Check the selected native containment backend and host prerequisites; do not fall back to an uncontained process."
+                }
+                mxc::ErrorCode::PolicyValidation | mxc::ErrorCode::MalformedRequest => {
+                    "Correct the JSON policy and supported native backend configuration."
+                }
+                mxc::ErrorCode::StaleId
+                | mxc::ErrorCode::MalformedId
+                | mxc::ErrorCode::NotProvisioned
+                | mxc::ErrorCode::NotStarted => {
+                    "Check session status and saved session identity before requesting execution."
+                }
+                _ => {
+                    "Inspect native backend health and session state before retrying; command completion may be unknown."
+                }
+            },
+        )
+    } else if let Some(io) = error.downcast_ref::<std::io::Error>() {
+        match io.kind() {
+            std::io::ErrorKind::NotFound => (
+                ErrorCode::Internal,
+                "path_not_found",
+                "MXC state or policy path was not found",
+                "Check the policy path, private state directory, and session workspace.",
+            ),
+            std::io::ErrorKind::PermissionDenied => (
+                ErrorCode::Internal,
+                "permission_denied",
+                "MXC host filesystem access was denied",
+                "Check state-directory ownership and policy permissions for the provider user.",
+            ),
+            _ => (
+                ErrorCode::Internal,
+                "state_io_failed",
+                "MXC state access failed",
+                "Check filesystem capacity, permissions, and session state before retrying.",
+            ),
+        }
+    } else if let Some(legacy) = error.downcast_ref::<ProviderError>() {
+        let failure = ProviderFailure {
+            error: legacy.clone(),
+            diagnostics: ProviderDiagnostics {
+                reason: "unsupported_operation".into(),
+                upstream_status: None,
+                retry_after_ms: None,
+                action: Some(
+                    "Use a host-native JSON policy template and advertised sandbox operations."
+                        .into(),
+                ),
+                context: Default::default(),
+            },
+        };
+        return failure.into();
     } else {
-        ErrorCode::Internal
+        (
+            ErrorCode::Internal,
+            "invalid_state_or_request",
+            "MXC session state, policy, or request is invalid",
+            "Validate the JSON policy, canonical session ID, execution limits, and persisted session state.",
+        )
     };
-    ProviderError {
-        code,
-        retryable: false,
-        message: format!("{error:#}"),
+    let mut context = std::collections::BTreeMap::new();
+    if let Some(error) = error.downcast_ref::<mxc::Error>() {
+        for (key, value) in [
+            ("upstream_operation", error.operation.as_deref()),
+            ("native_code", error.native_code.as_deref()),
+        ] {
+            if let Some(value) = value.filter(|v| {
+                !v.is_empty()
+                    && v.len() <= 64
+                    && v.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"_.:-".contains(&b))
+            }) {
+                context.insert(key.into(), value.into());
+            }
+        }
+    }
+    ProviderFailure {
+        error: ProviderError {
+            code,
+            retryable: false,
+            message: message.into(),
+        },
+        diagnostics: ProviderDiagnostics {
+            reason: reason.into(),
+            action: Some(action.into()),
+            upstream_status: None,
+            retry_after_ms: None,
+            context,
+        },
     }
     .into()
 }
@@ -513,11 +602,11 @@ impl SandboxBackend for MxcProvider {
         &'a self,
         _: &'a std::collections::BTreeMap<String, magicmtn_sdk::image_registry::Image>,
     ) -> BoxFuture<'a, magicmtn_sdk::image_registry::PreparedImage> {
-        Box::pin(async { Err(unsupported_image()) })
+        Box::pin(async { Err(rpc_error(unsupported_image())) })
     }
 
     fn create_from_image<'a>(&'a self, _: &'a Path) -> BoxFuture<'a, ProviderSandbox> {
-        Box::pin(async { Err(unsupported_image()) })
+        Box::pin(async { Err(rpc_error(unsupported_image())) })
     }
 
     fn create<'a>(&'a self, template: &'a str) -> BoxFuture<'a, ProviderSandbox> {
@@ -560,13 +649,13 @@ impl SandboxBackend for MxcProvider {
                 .await?;
             ensure!(
                 !result.timed_out,
-                "MXC command timed out; do not replay automatically"
+                rpc_error(anyhow::anyhow!(
+                    "MXC command timed out; do not replay automatically"
+                ))
             );
             ensure!(
                 result.exit_code == Some(0),
-                "MXC command exited with {:?}: {}",
-                result.exit_code,
-                result.stderr
+                rpc_error(anyhow::anyhow!("MXC command exited unsuccessfully"))
             );
             Ok(result.stdout)
         })
@@ -756,7 +845,7 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(
-            error.downcast_ref::<ProviderError>().unwrap().code,
+            error.downcast_ref::<ProviderFailure>().unwrap().error.code,
             ErrorCode::UnsupportedOperation
         );
         let error = provider
@@ -764,7 +853,7 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(
-            error.downcast_ref::<ProviderError>().unwrap().code,
+            error.downcast_ref::<ProviderFailure>().unwrap().error.code,
             ErrorCode::UnsupportedOperation
         );
         assert!(provider.root.get().is_none());
@@ -785,5 +874,31 @@ mod tests {
             provider.status(&sandbox).await.unwrap(),
             SandboxState::Missing
         );
+    }
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+    #[test]
+    fn native_diagnostics_keep_codes_and_exclude_private_backend_text() {
+        let mut native = mxc::Error::new(
+            mxc::ErrorCode::BackendUnavailable,
+            "private command and policy path",
+        );
+        native.operation = Some("mxc.spawn".into());
+        native.native_code = Some("0x80070490".into());
+        native.remediation = Some("private upstream text".into());
+        let error = rpc_error(native.into());
+        let failure = error.downcast_ref::<ProviderFailure>().unwrap();
+        failure.validate().unwrap();
+        assert_eq!(failure.diagnostics.reason, "backend_unavailable");
+        assert_eq!(failure.diagnostics.context["native_code"], "0x80070490");
+        assert_eq!(
+            failure.diagnostics.context["upstream_operation"],
+            "mxc.spawn"
+        );
+        assert!(!serde_json::to_string(failure).unwrap().contains("private"));
+        assert!(!failure.error.retryable);
     }
 }

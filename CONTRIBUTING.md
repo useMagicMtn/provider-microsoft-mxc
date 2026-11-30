@@ -104,3 +104,5 @@ Before publishing a release, verify discovery, archive contents, checksum, and a
 - [Seatbelt backend](https://github.com/microsoft/mxc/blob/main/docs/backends/seatbelt/seatbelt-backend.md)
 - [Bubblewrap backend](https://github.com/microsoft/mxc/blob/main/docs/backends/bwrap/bubblewrap-backend.md)
 - [Container lifecycle](https://github.com/microsoft/mxc/blob/main/docs/container-lifecycle.md)
+
+Use a MagicMtn SDK host with credential-free protocol v5 support for structured failures, native MXC codes, and recovery guidance. Legacy v1 dispatch retains the original error envelope.
