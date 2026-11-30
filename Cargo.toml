@@ -1,6 +1,6 @@
 [package]
 name = "magicmtn-provider-microsoft-mxc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Microsoft MXC process sandbox provider for MagicMtn"
@@ -24,7 +24,7 @@ include = [
 ]
 
 [package.metadata.magicmtn]
-protocol-version = 1
+protocol-version = 5
 
 [[bin]]
 name = "magicmtn-provider-microsoft-mxc"
