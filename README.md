@@ -5,6 +5,13 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/useMagicMtn/provider-microsoft-mxc" alt="Apache 2.0 license"></a>
+  <a href="https://app.codecov.io/gh/useMagicMtn/provider-microsoft-mxc"><img src="https://codecov.io/gh/useMagicMtn/provider-microsoft-mxc/branch/main/graph/badge.svg" alt="Code coverage"></a>
+</p>
+
+<p align="center"><a href="https://magicmtn.ai/registry/microsoft-mxc">View in the Provider Registry</a> &nbsp;•&nbsp; <a href="CONTRIBUTING.md">Contributing</a></p>
+
 # Microsoft MXC provider for MagicMtn
 
 Run host-native commands in isolated workspaces using the process sandbox for your operating system. [Microsoft MXC](https://github.com/microsoft/mxc)
