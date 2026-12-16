@@ -21,15 +21,9 @@ Include any extra tool directories, such as `/opt/homebrew`, in `readonly_paths`
 
 ## SDK workflow
 
-Use the current public SDK pinned in [SDK_REVISION](SDK_REVISION). The executable speaks protocol v1 and advertises `create`, `status`, `terminate`, `exec`, and `exec_bounded`. Describe and shutdown work with an empty environment and perform no state initialization, backend detection, or sandbox launch. State is selected and initialized on the first workspace operation and shared by subsequent operations and library clones.
+The executable supports protocol v5 and legacy v1 and advertises `create`, `status`, `terminate`, `exec`, and `exec_bounded`. Describe and shutdown work with an empty environment and perform no state initialization, backend detection, or sandbox launch. State is selected and initialized on the first workspace operation and shared by subsequent operations and library clones.
 
-For a local Rust application, follow [CONTRIBUTING.md](CONTRIBUTING.md#development-setup) to configure the SDK paths, then run the workspace example:
-
-```sh
-cargo run --locked --example workspace -- /absolute/path/to/policy.json
-```
-
-The example creates a session, checks its status, executes a host-native command, and removes the session even if execution fails. For embedding, use `MxcProvider::new(private_state_directory)` or `MxcProvider::from_env()`. `MxcProvider::deferred_from_env()` selects state on the first workspace operation and supports state-free executable discovery.
+For a Rust example, see [Run the workspace example](CONTRIBUTING.md#run-the-workspace-example).
 
 An SDK host passes the local policy file path in `Operation::SandboxCreate` and retains the returned `ProviderSandbox` for later operations. Keep the provider's state directory stable across host restarts. `Operation::SandboxStatus` reads the saved policy and workspace under the session lock: `running` means the workspace session is available, and `missing` means it has been removed or its identifier is unknown. Malformed state, a different saved platform or format version, a changed workspace identity, and filesystem failures return errors. Each command has a separate contained process lifetime.
 

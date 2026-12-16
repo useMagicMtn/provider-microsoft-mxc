@@ -9,8 +9,6 @@ include = [
     "src/**",
     "tests/**",
     "examples/**",
-    "SDK_REVISION",
-    ".cargo/config.toml.example",
     "Cargo.toml",
     "Cargo.lock",
     "README.md",

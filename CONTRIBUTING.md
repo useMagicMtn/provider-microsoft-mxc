@@ -6,27 +6,21 @@ Build and test the Microsoft MXC provider with the public MagicMtn SDK. Contribu
 
 Use a Rust toolchain supporting edition 2024 and Python 3.11+ for packaging. Python is not a runtime dependency. Native execution requires the host prerequisites in [README.md](README.md); unit and protocol tests do not launch a native sandbox.
 
-Local development uses the SDK and provider framework from a sibling `provider-sdk` checkout:
-
-```text
-src/
-  provider-sdk/
-  provider-microsoft-mxc/
-```
-
-Check out the public SDK revision recorded in [SDK_REVISION](SDK_REVISION). Copy the example patches into an ignored local Cargo configuration:
-
-```sh
-cp .cargo/config.toml.example .cargo/config.toml
-```
-
-Adjust the paths for your checkout layout, then build:
+Cargo downloads [magicmtn-sdk](https://crates.io/crates/magicmtn-sdk) and [magicmtn-provider-framework](https://crates.io/crates/magicmtn-provider-framework) from crates.io at the versions in `Cargo.lock`. Build from the provider directory.
 
 ```sh
 cargo build --locked
 ```
 
-The manifest declares versioned SDK dependencies, while the current lockfile resolves them through local patches. Use compatible SDK sources for locked development builds. A standalone release build needs a lockfile resolved against its chosen dependency source. Preserve the `mxc-sdk = "=1.0.0"` pin unless intentionally updating the containment engine.
+Preserve the `mxc-sdk = "=1.0.0"` pin unless intentionally updating the containment engine.
+
+## Run the workspace example
+
+```sh
+cargo run --locked --example workspace -- /absolute/path/to/policy.json
+```
+
+The example creates a session, checks its status, executes a host-native command, and removes the session even if execution fails. For embedding, use `MxcProvider::new(private_state_directory)` or `MxcProvider::from_env()`. `MxcProvider::deferred_from_env()` selects state on the first workspace operation and supports state-free executable discovery.
 
 ## Architecture
 
@@ -76,11 +70,11 @@ cargo test --locked --test containment -- --ignored
 
 Native tests cover workspace persistence across provider instances, teardown, and revocation. Unix tests also exercise filesystem and network denial, read-only and denied paths, argument quoting, output pressure, timeouts, and cleanup of background processes holding pipes. Report native results by operating system; a unit-test pass does not establish native containment support.
 
-The existing GitHub Actions workflow runs formatting, lint, and unit/protocol checks on macOS, Linux, and Windows, plus native containment tests on macOS and Linux. Windows native tests require a supported Windows 11 host. CI checks out the public `useMagicMtn/provider-sdk` repository at [SDK_REVISION](SDK_REVISION) and copies the example Cargo patches. `MAGICMTN_SDK_REPOSITORY` and `MAGICMTN_SDK_REF` repository variables can select a compatible test revision. Its local patch paths match the sibling checkout layout.
+The existing GitHub Actions workflow runs formatting, lint, and unit/protocol checks on macOS, Linux, and Windows, plus native containment tests on macOS and Linux. Windows native tests require a supported Windows 11 host.
 
 ## Packaging and releases
 
-After configuring the SDK patches, build on the operating system and architecture you intend to distribute:
+Build on the operating system and architecture you intend to distribute:
 
 ```sh
 python3 package.py
@@ -88,12 +82,12 @@ python3 package.py
 
 On Windows, use `python package.py`. On Unix, `./package.sh` is equivalent. Packaging requires Python 3.11+ for `tomllib` and runs `cargo build --release --locked`.
 
-The output is `dist/microsoft-mxc-<version>-<os>-<arch>.tar.gz`, containing `provider`, `package.json`, and `LICENSE`. The packager handles the Windows `.exe` suffix and records native platform metadata, protocol version 1, and the executable's SHA-256 checksum. MXC is compiled into the executable; Linux Bubblewrap remains a host prerequisite.
+The output is `dist/microsoft-mxc-<version>-<os>-<arch>.tar.gz`, containing `provider`, `package.json`, and `LICENSE`. The packager handles the Windows `.exe` suffix and records native platform metadata, protocol version 5, and the executable's SHA-256 checksum. MXC is compiled into the executable; Linux Bubblewrap remains a host prerequisite.
 
-Install the matching archive on the MagicMtn server host. For example, on an Apple Silicon Mac:
+Install the matching archive on the MagicMtn server host. On an Apple silicon Mac, build and install with one command.
 
 ```sh
-magic provider install --file dist/microsoft-mxc-0.2.0-macos-aarch64.tar.gz
+magic provider install --file "$(./package.sh)"
 ```
 
 Before publishing a release, verify discovery, archive contents, checksum, and a native create/execute/terminate cycle on each advertised platform. Use new versions and digests for changed released binaries and retain previous releases for existing session bindings. Preserve the Apache-2.0 license and keep local configuration, private templates, and session state out of distributions.

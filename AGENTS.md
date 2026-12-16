@@ -6,7 +6,7 @@ Use the [Google Rust Guide](https://google.github.io/styleguide/rustguide.html).
 
 ## Setup and commands
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for SDK patches, runtime contracts, testing, and releases. See the [usage guide](USAGE.md) for host and policy configuration. Locked local builds require compatible SDK sources through the ignored `.cargo/config.toml`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for SDK dependencies, runtime contracts, testing, and releases. See the [usage guide](USAGE.md) for host and policy configuration. Use the published MagicMtn crates pinned in `Cargo.lock`.
 
 - Build: `cargo build --locked`
 - Unit, protocol, and doc tests: `cargo test --locked`
