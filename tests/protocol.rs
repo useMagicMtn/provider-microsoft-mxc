@@ -59,6 +59,7 @@ fn persistent_rpc_describe_errors_and_shutdown() {
         call(
             3,
             Operation::SandboxCreate {
+                egress: magicmtn_sdk::computer::EgressPolicy::Unrestricted,
                 template: "image:alpine|bad".into(),
                 ttl_seconds: None,
             }

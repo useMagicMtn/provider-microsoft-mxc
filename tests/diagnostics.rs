@@ -18,6 +18,7 @@ fn structured_local_errors_and_legacy_dispatch_remain_compatible() {
         for (i, operation) in [
             Operation::Describe,
             Operation::SandboxCreate {
+                egress: magicmtn_sdk::computer::EgressPolicy::Unrestricted,
                 template: "image:private-template|bad".into(),
                 ttl_seconds: None,
             },

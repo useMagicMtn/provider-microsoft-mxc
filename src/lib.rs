@@ -24,7 +24,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub fn capabilities() -> Capabilities {
     use SandboxOperation::*;
-    Capabilities::sandbox(vec![Create, Status, Terminate, Exec, ExecBounded])
+    Capabilities::sandbox(vec![Create, Status, Terminate, Exec, ExecBounded]).with_egress()
 }
 
 /// Trusted server-local template. Only the session workspace is writable.
@@ -605,11 +605,24 @@ impl SandboxBackend for MxcProvider {
         Box::pin(async { Err(rpc_error(unsupported_image())) })
     }
 
-    fn create_from_image<'a>(&'a self, _: &'a Path) -> BoxFuture<'a, ProviderSandbox> {
+    fn create_from_image<'a>(
+        &'a self,
+        _: &'a Path,
+        _egress: &'a magicmtn_sdk::computer::EgressPolicy,
+    ) -> BoxFuture<'a, ProviderSandbox> {
         Box::pin(async { Err(rpc_error(unsupported_image())) })
     }
 
-    fn create<'a>(&'a self, template: &'a str) -> BoxFuture<'a, ProviderSandbox> {
+    fn create<'a>(
+        &'a self,
+        template: &'a str,
+        egress: &'a magicmtn_sdk::computer::EgressPolicy,
+    ) -> BoxFuture<'a, ProviderSandbox> {
+        if !matches!(egress, magicmtn_sdk::computer::EgressPolicy::Unrestricted) {
+            return Box::pin(async {
+                anyhow::bail!("this provider cannot enforce restricted egress")
+            });
+        }
         let provider = self.clone();
         let template = template.to_owned();
         Box::pin(async move {
@@ -849,7 +862,10 @@ mod tests {
             ErrorCode::UnsupportedOperation
         );
         let error = provider
-            .create_from_image(Path::new("unused"))
+            .create_from_image(
+                Path::new("unused"),
+                &magicmtn_sdk::computer::EgressPolicy::Unrestricted,
+            )
             .await
             .unwrap_err();
         assert_eq!(

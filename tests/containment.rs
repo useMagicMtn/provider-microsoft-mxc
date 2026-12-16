@@ -7,7 +7,13 @@ async fn session() -> (tempfile::TempDir, MxcProvider, ProviderSandbox) {
     let provider = MxcProvider::new(tmp.path().join("state")).unwrap();
     let policy = tmp.path().join("policy.json");
     std::fs::write(&policy, "{}").unwrap();
-    let sandbox = provider.create(policy.to_str().unwrap()).await.unwrap();
+    let sandbox = provider
+        .create(
+            policy.to_str().unwrap(),
+            &magicmtn_sdk::computer::EgressPolicy::Unrestricted,
+        )
+        .await
+        .unwrap();
     (tmp, provider, sandbox)
 }
 
@@ -210,7 +216,13 @@ async fn explicit_readonly_and_denied_policy() {
     )
     .unwrap();
     let provider = MxcProvider::new(tmp.path().join("state")).unwrap();
-    let sandbox = provider.create(policy.to_str().unwrap()).await.unwrap();
+    let sandbox = provider
+        .create(
+            policy.to_str().unwrap(),
+            &magicmtn_sdk::computer::EgressPolicy::Unrestricted,
+        )
+        .await
+        .unwrap();
     assert_eq!(
         provider
             .exec(

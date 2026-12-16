@@ -9,7 +9,9 @@ async fn main() -> Result<()> {
         .nth(1)
         .context("usage: workspace /absolute/path/to/policy.json")?;
     let provider = MxcProvider::from_env()?;
-    let sandbox = provider.create(&policy).await?;
+    let sandbox = provider
+        .create(&policy, &magicmtn_sdk::computer::EgressPolicy::Unrestricted)
+        .await?;
     let result = async {
         anyhow::ensure!(
             provider.status(&sandbox).await? == SandboxState::Running,

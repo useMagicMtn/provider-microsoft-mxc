@@ -6,11 +6,11 @@ Build and test the Microsoft MXC provider with the public MagicMtn SDK. Contribu
 
 Use a Rust toolchain supporting edition 2024 and Python 3.11+ for packaging. Python is not a runtime dependency. Native execution requires the host prerequisites in [README.md](README.md); unit and protocol tests do not launch a native sandbox.
 
-Local development uses the SDK and provider framework from a sibling `magicmtn` checkout:
+Local development uses the SDK and provider framework from a sibling `provider-sdk` checkout:
 
 ```text
 src/
-  magicmtn/
+  provider-sdk/
   provider-microsoft-mxc/
 ```
 
@@ -76,7 +76,7 @@ cargo test --locked --test containment -- --ignored
 
 Native tests cover workspace persistence across provider instances, teardown, and revocation. Unix tests also exercise filesystem and network denial, read-only and denied paths, argument quoting, output pressure, timeouts, and cleanup of background processes holding pipes. Report native results by operating system; a unit-test pass does not establish native containment support.
 
-The existing GitHub Actions workflow runs formatting, lint, and unit/protocol checks on macOS, Linux, and Windows, plus native containment tests on macOS and Linux. Windows native tests require a supported Windows 11 host. CI checks out the public `useMagicMtn/magicmtn` repository at [SDK_REVISION](SDK_REVISION) and copies the example Cargo patches. `MAGICMTN_SDK_REPOSITORY` and `MAGICMTN_SDK_REF` repository variables can select a compatible test revision. Its local patch paths match the sibling checkout layout.
+The existing GitHub Actions workflow runs formatting, lint, and unit/protocol checks on macOS, Linux, and Windows, plus native containment tests on macOS and Linux. Windows native tests require a supported Windows 11 host. CI checks out the public `useMagicMtn/provider-sdk` repository at [SDK_REVISION](SDK_REVISION) and copies the example Cargo patches. `MAGICMTN_SDK_REPOSITORY` and `MAGICMTN_SDK_REF` repository variables can select a compatible test revision. Its local patch paths match the sibling checkout layout.
 
 ## Packaging and releases
 

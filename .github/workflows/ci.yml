@@ -23,9 +23,9 @@ jobs:
         run: echo "revision=$(cat SDK_REVISION)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          repository: ${{ vars.MAGICMTN_SDK_REPOSITORY || 'useMagicMtn/magicmtn' }}
+          repository: ${{ vars.MAGICMTN_SDK_REPOSITORY || 'useMagicMtn/provider-sdk' }}
           ref: ${{ vars.MAGICMTN_SDK_REF || steps.sdk.outputs.revision }}
-          path: magicmtn
+          path: provider-sdk
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -62,9 +62,9 @@ jobs:
         run: echo "revision=$(cat SDK_REVISION)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: ${{ vars.MAGICMTN_SDK_REPOSITORY || 'useMagicMtn/magicmtn' }}
+          repository: ${{ vars.MAGICMTN_SDK_REPOSITORY || 'useMagicMtn/provider-sdk' }}
           ref: ${{ vars.MAGICMTN_SDK_REF || steps.sdk.outputs.revision }}
-          path: magicmtn
+          path: provider-sdk
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
